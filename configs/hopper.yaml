@@ -1,0 +1,17 @@
+env_id: Hopper-v5
+seeds: [0, 1, 2]
+total_steps: 1000000
+
+# rollout / advantage estimation
+n_steps: 2048        # environment steps per update
+gamma: 0.99
+lam: 0.95            # GAE lambda
+
+# optimisation
+lr: 3.0e-4
+epochs: 10           # passes over each rollout
+minibatch: 64
+clip: 0.2            # PPO clipping range
+c_v: 0.5             # value loss coefficient
+c_ent: 0.0           # entropy bonus coefficient
+max_grad_norm: 0.5
