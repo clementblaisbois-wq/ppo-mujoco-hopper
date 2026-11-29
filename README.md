@@ -6,8 +6,8 @@ My own PyTorch implementation of Proximal Policy Optimization (PPO), trained on 
 ![Trained Hopper](assets/hopper.gif)
 
 ## Highlights
-- PPO with clipped surrogate objective and Generalized Advantage Estimation (GAE)
-- Gaussian policy for continuous actions (3 joint torques), separate actor and critic MLPs (2×64, tanh)
+- PPO with the clipped surrogate objective and Generalized Advantage Estimation (GAE)
+- Gaussian policy for continuous actions (3 joint torques), separate actor and critic MLPs (2×64, tanh), state-independent log-std
 - Observation and reward normalization, gradient clipping, per-minibatch advantage normalization
 - Trained for 1M environment steps per seed on a laptop CPU, 3 seeds
 
@@ -28,7 +28,10 @@ Deterministic evaluation (policy mean, 20 episodes per seed, unseen reset seeds)
 | | |
 |---|---|
 | Training steps | 1M per seed |
-| Training time | ~25–30 min per seed on a laptop CPU (single thread) |
+| Training time | ~25–30 min per seed on a laptop CPU |
+
+The deterministic score is higher than the training curve because evaluation plays the
+policy mean, without exploration noise.
 
 ## Usage
 Tested with Python 3.14 (3.11+ should work).
@@ -36,18 +39,19 @@ Tested with Python 3.14 (3.11+ should work).
 ```bash
 pip install -r requirements.txt
 
-# train (3 seeds, 1M steps each) -> checkpoints/ and assets/learning_curve.png
-python -m ppo.train --config configs/hopper.yaml
-
-# quick smoke test
+# quick smoke test (~1 min)
 python -m ppo.train --seeds 0 --total-steps 20000 --out checkpoints_test
+
+# full training (3 seeds, 1M steps each) -> checkpoints/ and assets/learning_curve.png
+python -m ppo.train --config configs/hopper.yaml
 
 # evaluate a trained agent and record the GIF
 python evaluate.py --checkpoint checkpoints/hopper_seed0.pt
 ```
 
-Trained checkpoints for the three seeds are included in `checkpoints/` (they are small), so
-`evaluate.py` works right after cloning.
+Trained checkpoints for the three seeds are included in `checkpoints/` (they are small,
+and they store the observation-normalization statistics), so `evaluate.py` works right
+after cloning.
 
 ## Code structure
 ```
@@ -59,9 +63,20 @@ evaluate.py       evaluation + GIF/MP4 recording
 configs/          hyperparameters
 ```
 
-## What I learned / next steps
-- Implementing PPO piece by piece (rollout buffer, GAE, clipped objective) and checking each part separately,(shapes, NaNs, advantage statistics) made debugging much easier than writing the whole loop at once.
-- The training curve is noisy and can drop temporarily even late in training 
-- Evaluating the deterministic policy gives a clearer picture of the final performance than the training returns.
+## What I learned
+- Implementing PPO piece by piece (rollout buffer, GAE, clipped objective) and checking each
+  part separately (shapes, NaNs, advantage statistics) made debugging much easier than
+  writing the whole loop at once.
+- The training curve is noisy and can drop temporarily, even late in training.
+- Evaluating the deterministic policy gives a clearer picture of the final performance than
+  the training returns.
 - Variance across seeds is significant (≈3200 to ≈3600), so reporting several seeds matters.
-- Next: Walker2d / Ant, then Isaac Lab with legged robots
+- Logging must use the raw episode returns: with reward normalization, summing the rewards
+  the agent receives gives meaningless numbers.
+
+## Next steps
+- Handle time-limit truncation properly by bootstrapping with V(s') instead of treating it
+  as a terminal state.
+- Linear learning-rate decay to reduce the late-training drops.
+- Domain randomization (mass, friction, sensor noise) to test robustness.
+- Walker2d / Ant, then legged robots in Isaac Lab.
